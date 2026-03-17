@@ -9,20 +9,46 @@ import serviceRoutes   from './routes/serviceRoutes.js';
 import portfolioRoutes from './routes/portfolioRoutes.js';
 import contactRoutes   from './routes/contactRoutes.js';
 import careerRoutes    from './routes/careerRoutes.js';
-import applicationRoutes from './routes/applications.js';  // ← add this
-import teamRoutes      from './routes/teamRoutes.js';  // ← add this
+import applicationRoutes from './routes/applications.js';
+import teamRoutes      from './routes/teamRoutes.js';
 
 dotenv.config();
 
 const app  = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors({
-  origin:      process.env.CORS_ORIGIN?.split(',') || 'http://localhost:5173',
-  credentials: true,
-}));
+/* ================== ✅ UPDATED CORS FIX ================== */
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://qloudlynk.onrender.com"
+];
+
+app.use(
+  cors({
+    origin: function (origin, callback) {
+      // allow requests with no origin (like Postman)
+      if (!origin) return callback(null, true);
+
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      } else {
+        return callback(new Error("CORS not allowed"), false);
+      }
+    },
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    credentials: true,
+  })
+);
+/* ======================================================= */
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+/* ================== ✅ ROOT ROUTE ADDED ================== */
+app.get("/", (req, res) => {
+  res.send("Backend is running 🚀");
+});
+/* ======================================================= */
 
 app.use('/api/auth',         authRoutes);
 app.use('/api/dashboard',    dashboardRoutes);
@@ -35,8 +61,12 @@ app.use('/api/applications', applicationRoutes);
 app.use('/api/team',         teamRoutes);  
 
 app.use((req, res) => res.status(404).json({ success: false, message: 'Route not found.' }));
-app.use((err, req, res, next) => res.status(500).json({ success: false, message: 'Internal server error.' }));
+app.use((err, req, res, next) => {
+  console.error("🔥 Error:", err.message);
+  res.status(500).json({ success: false, message: err.message || 'Internal server error.' });
+});
 
+/* ================== DB CONNECTION ================== */
 mongoose.connect(process.env.MONGODB_URI, {
   tls: true,
   tlsAllowInvalidCertificates: true,
